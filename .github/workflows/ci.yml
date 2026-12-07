@@ -45,21 +45,6 @@ jobs:
           meson setup build -Dio_backend=kqueue "-Dc_link_args=-Wl,-rpath,/opt/libkqueue/lib:/opt/libkqueue/lib64"
           meson test -C build --print-errorlogs
 
-  macos:
-    name: macOS (kqueue nativo)
-    runs-on: macos-latest
-    # Informativo: kqueue ya se valida en Linux con libkqueue; un cambio en la
-    # imagen de macOS del runner no debe poner en rojo todo el pipeline.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: Dependencias
-        run: brew install meson ninja cmocka
-      - name: Compilar y testear
-        run: |
-          meson setup build -Dio_backend=kqueue
-          meson test -C build --print-errorlogs
-
   sanitizers:
     name: ASan + UBSan
     runs-on: ubuntu-24.04

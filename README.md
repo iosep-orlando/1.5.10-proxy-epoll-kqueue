@@ -55,13 +55,13 @@ Proxy inverso HTTP/1.1 (capa 7) escrito en C11, sin frameworks, programado direc
 
 ## Cómo ejecutarlo
 
-Requisitos: un compilador C11 (gcc o clang), Meson ≥ 1.0, Ninja, Python 3 (tests de integración) y cmocka (tests unitarios).
+Requisitos: un compilador C11 (gcc o clang), Meson ≥ 1.0, Ninja, pkg-config, Python 3 (tests de integración) y cmocka (tests unitarios).
 
 ```bash
 # Ubuntu / Debian / WSL
-sudo apt install build-essential meson ninja-build libcmocka-dev python3
+sudo apt install build-essential meson ninja-build pkg-config libcmocka-dev python3
 # macOS
-brew install meson ninja cmocka
+brew install meson ninja pkg-config cmocka
 ```
 
 Compilar y probar:
@@ -143,7 +143,7 @@ Referencia: el backend solo, sin proxy, da 168.000–172.000 peticiones/s en el 
 
 El test de integración termina revisando el log del proxy: falla si aparece un `[ERROR]` inesperado o una marca de sanitizer.
 
-**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): gcc y clang con `-Werror`, kqueue sobre libkqueue 2.7.0 en Linux, kqueue nativo en macOS (informativo), ASan + UBSan, cobertura con `gcovr` (falla por debajo del 85 %), `cppcheck` y la imagen Docker con una prueba de humo. [`.gitlab-ci.yml`](.gitlab-ci.yml) replica los trabajos principales; el GitLab del curso no tiene runners, por eso la ejecución real está en GitHub Actions.
+**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): gcc y clang con `-Werror`, kqueue sobre libkqueue 2.7.0 en Linux, ASan + UBSan, cobertura con `gcovr` (falla por debajo del 85 %), `cppcheck` y la imagen Docker con una prueba de humo. El kqueue nativo de macOS está en un workflow aparte ([`.github/workflows/macos.yml`](.github/workflows/macos.yml)) que se lanza a mano, porque GitHub tiene pocas Mac disponibles y un trabajo puede quedar en cola hasta cancelarse sin llegar a correr. [`.gitlab-ci.yml`](.gitlab-ci.yml) replica los trabajos principales; el GitLab del curso no tiene runners, por eso la ejecución real está en GitHub Actions.
 
 ## Decisiones de arquitectura (ADR)
 

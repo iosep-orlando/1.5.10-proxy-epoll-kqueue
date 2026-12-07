@@ -1,0 +1,20 @@
+name: macOS (kqueue nativo)
+
+# Se lanza a mano desde la pestaña Actions ("Run workflow"): los runners de macOS
+# tienen poca capacidad y no deben frenar el CI de cada push.
+on:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    name: macOS (kqueue nativo)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: brew install meson ninja pkg-config cmocka
+      - name: Compilar y testear
+        run: |
+          meson setup build -Dio_backend=kqueue
+          meson test -C build --print-errorlogs
