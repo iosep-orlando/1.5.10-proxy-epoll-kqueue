@@ -2,6 +2,8 @@
 #ifndef WORKER_INTERNAL_H
 #define WORKER_INTERNAL_H
 
+#define DRAIN_IDLE_MS 1000 /* apagándose: plazo para una conexión sin tráfico */
+
 #include <stdint.h>
 #include <sys/socket.h>
 
@@ -105,6 +107,7 @@ typedef struct worker {
 void conn_accept_all(worker_t *w, listener_ep_t *l);
 void conn_on_event(worker_t *w, conn_ep_t *ep, uint32_t events);
 void conn_sweep(worker_t *w);
+void conn_start_drain(worker_t *w);
 void conn_close(worker_t *w, conn_t *c);
 void conn_recycle_dead(worker_t *w);
 

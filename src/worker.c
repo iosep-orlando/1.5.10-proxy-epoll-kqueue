@@ -55,6 +55,7 @@ static void start_drain(worker_t *w) {
         close(w->listeners[i].h.fd);
         w->listeners[i].h.fd = -1;
     }
+    conn_start_drain(w);
     LOGI("worker %d: apagándose, esperando %d conexiones", w->id, w->nactive);
 }
 

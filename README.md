@@ -218,6 +218,7 @@ Usé Claude (Anthropic) como par de programación: para discutir el diseño, esc
 - **El timeout de inactividad ignoraba las escrituras:** una descarga larga a un cliente lento se cortaba. Lo encontró el test de 16 MB con pausa.
 - **El 431 llegaba como RST:** origen del ADR-10.
 - **Lectura fuera de límites en las estadísticas:** el JSON podía crecer entre medir y escribir. Lo encontró AddressSanitizer de forma intermitente; tras el arreglo, 8 de 8 corridas seguidas limpias.
+- **Apagado demorado por conexiones quietas:** al recibir SIGTERM, un worker esperaba hasta 10 s a cualquier conexión abierta, aunque fuera un keep-alive sin peticiones. Ahora una conexión sin tráfico tiene 1 s durante el apagado (como nginx) y el test 99 lo verifica dejando una abierta a propósito. Apareció cuando el trabajo de ASan del CI superó el plazo de apagado; en ese mismo trabajo se quitó `abort_on_error`, porque un `abort()` bajo ASan en los runners de Ubuntu puede quedar retenido por el volcado de memoria, y el test ya detecta los informes de los sanitizers en el log.
 - **Truncamientos** de `snprintf` en direcciones y en `sun_path`, señalados por `-Wformat-truncation` con `-Werror`.
 - Varios errores en el propio *harness* de tests (bytes de *pipelining* que se perdían, un test de cliente lento poco realista). Que el test falle no siempre significa que el código está mal.
 

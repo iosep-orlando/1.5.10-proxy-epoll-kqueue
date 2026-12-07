@@ -28,7 +28,15 @@
 #define REWRITE_SLACK 256
 
 static void touch(worker_t *w, conn_t *c) {
-    c->deadline = w->now + w->cfg->idle_timeout_ms;
+    /* Apagándose, una conexión quieta tiene DRAIN_IDLE_MS y no el idle normal:
+     * así un keep-alive sin peticiones no retiene al worker hasta DRAIN_MAX_MS. */
+    c->deadline = w->now + (w->draining ? DRAIN_IDLE_MS : w->cfg->idle_timeout_ms);
+}
+
+void conn_start_drain(worker_t *w) {
+    for (conn_t *c = w->active; c; c = c->next)
+        if (c->state != CS_CONNECTING && !c->lingering && c->deadline > w->now + DRAIN_IDLE_MS)
+            c->deadline = w->now + DRAIN_IDLE_MS;
 }
 
 static backend_shared_t *bshared(worker_t *w, backend_t *b) {

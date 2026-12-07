@@ -206,7 +206,7 @@ workers = 1
 stats_socket = "{cls.sock}"
 connect_timeout_ms = 400
 idle_timeout_ms = 3000
-log_level = "warn"
+log_level = "info"
 
 [[frontend]]
 listen = "127.0.0.1:{cls.port}"
@@ -420,8 +420,23 @@ pool = "agujero"
         self.assertEqual({b["pool"] for b in s["backends"]}, {"web", "api", "sink", "agujero"})
 
     def test_99_apagado_ordenado(self):
+        # Una conexión keep-alive quieta no debe retener el apagado: se le da 1 s (DRAIN_IDLE_MS).
+        quieta = socket.create_connection(("127.0.0.1", self.port))
+        quieta.sendall(b"GET /api HTTP/1.1\r\nHost: web.test\r\n\r\n")
+        read_response(quieta)
+        t0 = time.monotonic()
         self.proxy.send_signal(signal.SIGTERM)
-        self.assertEqual(self.proxy.wait(15), 0)
+        try:
+            rc = self.proxy.wait(20)
+        except subprocess.TimeoutExpired:
+            rc = "sigue vivo"
+        if rc != 0:  # para poder diagnosticarlo en el CI
+            with open(os.path.join(TMP, "proxy.log")) as f:
+                sys.stderr.write("---- proxy.log (final) ----\n" + "".join(f.readlines()[-40:]))
+        print(f"apagado en {time.monotonic() - t0:.2f} s", file=sys.stderr)
+        self.assertEqual(rc, 0)
+        self.assertLess(time.monotonic() - t0, 8, "el apagado esperó a una conexión sin tráfico")
+        quieta.close()
         self.assertFalse(os.path.exists(self.sock))
         with open(os.path.join(TMP, "proxy.log")) as f:
             log = f.read()
