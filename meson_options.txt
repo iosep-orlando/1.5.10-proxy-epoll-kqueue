@@ -1,0 +1,3 @@
+option('io_backend', type: 'combo', choices: ['auto', 'epoll', 'kqueue'], value: 'auto',
+       description: 'Implementación de io_event. auto = epoll en Linux, kqueue en macOS/BSD. En Linux, kqueue usa libkqueue (para probar esa implementación).')
+option('tests', type: 'feature', value: 'auto', description: 'Tests unitarios con cmocka')

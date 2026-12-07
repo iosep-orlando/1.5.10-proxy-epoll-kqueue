@@ -1,0 +1,14 @@
+build*/
+*.gcda
+*.gcno
+*.gcov
+coverage/
+*.o
+*.so
+*.a
+.cache/
+compile_commands.json
+__pycache__/
+*.pyc
+.env
+.env.*

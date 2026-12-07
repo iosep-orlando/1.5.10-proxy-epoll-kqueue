@@ -1,0 +1,9 @@
+# Blueprint de Render: un servicio web con la imagen del Dockerfile.
+services:
+  - type: web
+    name: anden-proxy
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true

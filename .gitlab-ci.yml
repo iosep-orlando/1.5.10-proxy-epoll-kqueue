@@ -1,0 +1,29 @@
+# Mismo pipeline que .github/workflows/ci.yml (el GitLab del curso no tiene runners;
+# la ejecución real está en GitHub Actions, ver badge del README).
+image: debian:trixie-slim
+
+before_script:
+  - apt-get update && apt-get install -y --no-install-recommends build-essential meson ninja-build libcmocka-dev python3 pkg-config
+
+stages: [test]
+
+epoll:
+  stage: test
+  script:
+    - meson setup build -Dio_backend=epoll
+    - meson test -C build --print-errorlogs
+
+sanitizers:
+  stage: test
+  script:
+    - meson setup build -Db_sanitize=address,undefined -Db_lundef=false --buildtype=debug
+    - meson test -C build --print-errorlogs
+
+coverage:
+  stage: test
+  script:
+    - apt-get install -y --no-install-recommends gcovr
+    - meson setup build -Db_coverage=true --buildtype=debug
+    - meson test -C build
+    - gcovr -r . --filter src/ --exclude src/main.c --fail-under-line 85 build
+  coverage: '/^lines: (\d+\.\d+)%/'

@@ -1,0 +1,30 @@
+# Configuración de la demo en Render (el entrypoint reemplaza __PORT__).
+[global]
+workers = 1                      # el plan gratuito de Render tiene una fracción de CPU
+stats_socket = "/tmp/anden.sock"
+log_level = "info"
+
+# Render termina el TLS y le pasa HTTP al contenedor: para el cliente, la
+# conexión es https, y eso es lo que se informa en X-Forwarded-Proto.
+[[frontend]]
+name = "publico"
+listen = "0.0.0.0:__PORT__"
+proto = "https"
+
+[[pool]]
+name = "web"
+balance = "round_robin"
+health_check = { type = "http", path = "/health", interval_ms = 2000, timeout_ms = 500, rise = 2, fall = 2 }
+  [[pool.backend]]
+  address = "127.0.0.1:9001"
+  name = "verde"
+  [[pool.backend]]
+  address = "127.0.0.1:9002"
+  name = "azul"
+
+[[route]]
+host = "*.onrender.com"
+pool = "web"
+[[route]]
+host = "default"
+pool = "web"

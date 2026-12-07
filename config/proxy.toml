@@ -1,0 +1,51 @@
+# Configuración de ejemplo para correr el proxy en tu máquina.
+# Levantá los backends con scripts/demo-local.sh (o a mano con demo_backend).
+
+[global]
+workers = 2                       # 0 = uno por CPU
+max_connections = 10000           # por worker
+idle_timeout_ms = 30000
+connect_timeout_ms = 2000
+stats_socket = "/tmp/proxy.sock"  # consultalo con: socat - UNIX-CONNECT:/tmp/proxy.sock
+log_level = "info"                # debug | info | warn | error
+access_log = true
+
+[[frontend]]
+name = "http"
+listen = "0.0.0.0:8080"
+proto = "http"
+
+# Pool "web": dos backends con peso 3:1 (smooth weighted round robin).
+[[pool]]
+name = "web"
+balance = "weighted"
+max_fails = 3
+fail_timeout_ms = 10000
+health_check = { type = "http", path = "/health", interval_ms = 2000, timeout_ms = 500, rise = 2, fall = 2 }
+  [[pool.backend]]
+  address = "127.0.0.1:9001"
+  weight = 3
+  name = "verde"
+  [[pool.backend]]
+  address = "127.0.0.1:9002"
+  weight = 1
+  name = "azul"
+
+# Pool "api": un backend, menos conexiones activas.
+[[pool]]
+name = "api"
+balance = "least_conn"
+health_check = { type = "tcp", interval_ms = 2000, timeout_ms = 500, rise = 2, fall = 2 }
+  [[pool.backend]]
+  address = "127.0.0.1:9003"
+  name = "naranja"
+
+[[route]]
+host = "web.localhost"
+pool = "web"
+[[route]]
+host = "*.api.localhost"     # comodín: cualquier subdominio de api.localhost
+pool = "api"
+[[route]]
+host = "default"             # todo lo demás
+pool = "web"

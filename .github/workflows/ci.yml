@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.cc }} (epoll)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y meson ninja-build libcmocka-dev python3 clang
+      - name: Compilar
+        run: meson setup build -Dio_backend=epoll && meson compile -C build
+      - name: Tests (36 unitarios + 16 de integración)
+        run: meson test -C build --print-errorlogs
+
+  kqueue-linux:
+    name: Linux kqueue (libkqueue 2.7.0)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y meson ninja-build libcmocka-dev python3 cmake
+      - name: Compilar libkqueue 2.7.0
+        # la versión de Ubuntu (2.3.1) no acepta EVFILT_READ y EVFILT_WRITE en el mismo fd
+        run: |
+          git clone --depth 1 --branch v2.7.0 https://github.com/mheily/libkqueue.git /tmp/libkqueue
+          cmake -S /tmp/libkqueue -B /tmp/libkqueue/build -DCMAKE_INSTALL_PREFIX=/opt/libkqueue -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/libkqueue/build -j
+          sudo cmake --install /tmp/libkqueue/build
+      - name: Compilar y testear
+        env:
+          PKG_CONFIG_PATH: /opt/libkqueue/lib/pkgconfig:/opt/libkqueue/lib64/pkgconfig
+        run: |
+          meson setup build -Dio_backend=kqueue "-Dc_link_args=-Wl,-rpath,/opt/libkqueue/lib:/opt/libkqueue/lib64"
+          meson test -C build --print-errorlogs
+
+  macos:
+    name: macOS (kqueue nativo)
+    runs-on: macos-latest
+    # Informativo: kqueue ya se valida en Linux con libkqueue; un cambio en la
+    # imagen de macOS del runner no debe poner en rojo todo el pipeline.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: brew install meson ninja cmocka
+      - name: Compilar y testear
+        run: |
+          meson setup build -Dio_backend=kqueue
+          meson test -C build --print-errorlogs
+
+  sanitizers:
+    name: ASan + UBSan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y meson ninja-build libcmocka-dev python3
+      - name: Compilar con sanitizers
+        run: meson setup build -Db_sanitize=address,undefined -Db_lundef=false --buildtype=debug && meson compile -C build
+      - name: Tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: meson test -C build --print-errorlogs
+
+  coverage:
+    name: Cobertura
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias
+        run: sudo apt-get update && sudo apt-get install -y meson ninja-build libcmocka-dev python3 && pip install --break-system-packages gcovr==8.4
+      - name: Compilar con cobertura y testear
+        run: meson setup build -Db_coverage=true --buildtype=debug && meson test -C build --print-errorlogs
+      - name: Informe
+        run: |
+          gcovr -r . --filter src/ --exclude src/main.c --fail-under-line 85 --txt-summary --html-details coverage.html build | tee cov.txt
+          tail -4 cov.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: coverage*.html
+
+  lint:
+    name: Análisis estático (cppcheck)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cppcheck
+      - run: cppcheck --std=c11 --enable=warning,performance,portability --error-exitcode=1 --inline-suppr --quiet -I include -D__linux__ src demo
+
+  docker:
+    name: Imagen Docker
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t anden-proxy .
+      - name: Prueba de humo
+        run: |
+          docker run -d --name anden -p 10000:10000 anden-proxy
+          for i in $(seq 1 20); do curl -fs localhost:10000/health && break; sleep 1; done
+          curl -fs localhost:10000/api
+          docker logs anden
